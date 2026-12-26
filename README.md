@@ -1,5 +1,7 @@
 # Sistema de Recomendação de Jogos
 
+[![CI](https://github.com/GuiLD10/game-recommendation-system/actions/workflows/ci.yml/badge.svg)](https://github.com/GuiLD10/game-recommendation-system/actions/workflows/ci.yml)
+
 Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, avalia jogos de 1 a 5 estrelas e recebe recomendações de jogos parecidos com os que gostou.
 
 > **Em desenvolvimento.** O site e a API já funcionam no ambiente local; ainda não há versão publicada.
@@ -17,7 +19,6 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 
 **Planejadas**
 
-- Testes automatizados e CI
 - Avaliação da qualidade das recomendações
 - Docker completo e deploy
 
@@ -29,7 +30,7 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 | Recomendação | scikit-learn (TF-IDF + KNN) | Pronta |
 | Banco | PostgreSQL 17 | Pronto |
 | Interface | Next.js 16, React 19, TypeScript, Tailwind CSS 4 | Pronta |
-| Testes e CI | Pytest, GitHub Actions | Planejados |
+| Testes e CI | Pytest, GitHub Actions | Prontos |
 
 ## Como a recomendação funciona
 
@@ -116,6 +117,20 @@ O site abre em <http://localhost:3000>. Se a API não estiver em `http://localho
 python -m scripts.try_recommender "Hollow Knight=5" "Celeste=5"
 ```
 
+## Testes
+
+Dentro de `backend/`, com o ambiente ativado:
+
+```bash
+python -m pytest
+```
+
+Eles cobrem o motor de recomendação, a API e a preparação do catálogo. Usam um SQLite próprio, então não precisam do Docker nem do catálogo e não tocam no banco do projeto.
+
+Para rodar no PostgreSQL, defina `TEST_DATABASE_URL` com um banco cujo nome termine em `_test`. **As tabelas desse banco são apagadas a cada teste.**
+
+A cada pull request e a cada push na `main`, o GitHub Actions roda os testes nos dois bancos e o lint e o build do site.
+
 ## Rotas da API
 
 | Método | Rota | O que faz | Login |
@@ -143,6 +158,7 @@ A senha é guardada com hash Argon2, e a sessão é um JWT em cookie `httpOnly` 
 ## Estrutura
 
 ```text
+├── .github/workflows/ci.yml # testes, lint e build
 ├── docker-compose.yml       # PostgreSQL
 ├── frontend/
 │   ├── app/                 # páginas do site
@@ -160,6 +176,7 @@ A senha é guardada com hash Argon2, e a sessão é um JWT em cookie `httpOnly` 
     │   ├── prepare_data.py  # games.csv -> catalog.json
     │   ├── seed_db.py       # catalog.json -> banco
     │   └── try_recommender.py
+    ├── tests/               # testes automatizados
     ├── data/                # arquivos de dados, fora do Git
     └── requirements.txt
 ```
