@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(oklch(0.975 0.008 205), oklch(0.205 0.028 215));
+  --surface: light-dark(oklch(1 0 0), oklch(0.25 0.032 215));
+  --raised: light-dark(oklch(0.935 0.014 205), oklch(0.305 0.036 215));
+  --line: light-dark(oklch(0.88 0.018 205), oklch(0.36 0.036 215));
+  --control: light-dark(oklch(0.6 0.03 210), oklch(0.56 0.035 210));
+  --ink: light-dark(oklch(0.25 0.035 215), oklch(0.96 0.01 200));
+  --muted: light-dark(oklch(0.46 0.035 212), oklch(0.76 0.028 205));
+  --star: light-dark(oklch(0.63 0.14 70), oklch(0.85 0.155 86));
+  --danger: light-dark(oklch(0.5 0.18 27), oklch(0.78 0.13 25));
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-star: var(--star);
+  --color-danger: var(--danger);
+  /* Botão principal: o mesmo amarelo das estrelas, igual nos dois temas. */
+  --color-brand: oklch(0.85 0.155 86);
+  --color-on-brand: oklch(0.25 0.035 215);
+  --font-sans: var(--font-figtree);
+  --font-display: var(--font-bricolage);
+}
+
+@layer base {
+  h1,
+  h2 {
+    font-family: var(--font-bricolage);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--star);
+    outline-offset: 3px;
+  }
+}
+
+@utility btn {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.625rem;
+  padding-inline: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms, filter 150ms;
+  &:disabled {
+    cursor: progress;
+    opacity: 0.6;
+  }
+}
+
+@utility btn-primary {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+  &:hover {
+    filter: brightness(1.07);
+  }
+}
+
+@utility btn-quiet {
+  background: var(--raised);
+  &:hover {
+    background: var(--line);
+  }
+}
+
+@utility field {
+  width: 100%;
+  border: 1px solid var(--control);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  padding: 0.625rem 0.875rem;
+  &::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+}
+
+@utility skeleton {
+  border-radius: 0.625rem;
+  background: var(--raised);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
