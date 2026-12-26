@@ -1,0 +1,149 @@
+# Sistema de Recomendação de Jogos
+
+Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, avalia jogos de 1 a 5 estrelas e recebe recomendações de jogos parecidos com os que gostou.
+
+> **Em desenvolvimento.** A API já funciona; o site ainda não foi feito.
+
+## Funcionalidades
+
+**Disponíveis na API**
+
+- Cadastro, login e logout
+- Catálogo com busca por nome, filtro por gênero e paginação
+- Avaliação de jogos com nota de 1 a 5 e texto
+- Recomendações personalizadas, com o motivo de cada uma
+- Jogos parecidos e perfil público
+
+**Planejadas**
+
+- Site em Next.js
+- Testes automatizados e CI
+- Avaliação da qualidade das recomendações
+- Docker completo e deploy
+
+## Tecnologias
+
+| Camada | Tecnologia | Situação |
+|---|---|---|
+| API | FastAPI, SQLAlchemy | Pronta |
+| Recomendação | scikit-learn (TF-IDF + KNN) | Pronta |
+| Banco | PostgreSQL 17 | Pronto |
+| Interface | Next.js, TypeScript, Tailwind | Planejada |
+| Testes e CI | Pytest, GitHub Actions | Planejados |
+
+## Como a recomendação funciona
+
+1. Cada jogo vira um vetor TF-IDF com suas tags e gêneros: tags raras pesam mais que as comuns.
+2. O perfil do usuário é a soma dos vetores dos jogos avaliados, com peso `nota - 3`. Notas 4 e 5 aproximam jogos parecidos, 1 e 2 afastam e 3 é neutra.
+3. O KNN busca os jogos com maior similaridade de cosseno com esse perfil, sem repetir os já avaliados.
+4. Cada recomendação informa qual jogo avaliado a motivou. Sem nenhuma nota positiva, a lista traz os jogos mais populares.
+
+## Como rodar
+
+Requisitos: Python 3.11 ou mais novo, Git e Docker (ou um PostgreSQL próprio).
+
+**1. Instale as dependências**
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate         # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Os próximos comandos rodam dentro de `backend/`, com o ambiente ativado.
+
+**2. Crie o arquivo `backend/.env`**
+
+Gere uma chave:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+E coloque no arquivo:
+
+```text
+SECRET_KEY=a-chave-gerada
+```
+
+| Variável | Obrigatória | Padrão |
+|---|---|---|
+| `SECRET_KEY` | Sim | nenhum |
+| `DATABASE_URL` | Não | `postgresql+psycopg://jogos:jogos@localhost:5432/jogos` |
+| `COOKIE_SECURE` | Não | `false` (use `true` em produção, com HTTPS) |
+
+**3. Prepare o catálogo**
+
+Baixe o `games.csv` do [Steam Games Dataset](https://huggingface.co/datasets/FronkonGames/steam-games-dataset), salve em `backend/data/` e rode:
+
+```bash
+python -m scripts.prepare_data
+```
+
+**4. Suba o banco e carregue os jogos**
+
+```bash
+docker compose -f ../docker-compose.yml up -d db
+python -m scripts.seed_db
+```
+
+Sem Docker, crie um banco no seu PostgreSQL, aponte a `DATABASE_URL` para ele e rode só o segundo comando.
+
+**5. Inicie a API**
+
+```bash
+uvicorn app.main:app --reload
+```
+
+A documentação interativa fica em <http://localhost:8000/docs>. O modelo é montado quando a API sobe, então reinicie-a se mudar o catálogo.
+
+**Só o motor de recomendação, no terminal** (não precisa do banco):
+
+```bash
+python -m scripts.try_recommender "Hollow Knight=5" "Celeste=5"
+```
+
+## Rotas da API
+
+| Método | Rota | O que faz | Login |
+|---|---|---|---|
+| POST | `/auth/register` | cria a conta e inicia a sessão | |
+| POST | `/auth/login` | inicia a sessão | |
+| POST | `/auth/logout` | encerra a sessão | |
+| GET | `/me` | usuário logado | Sim |
+| GET | `/games?search=&genre=&page=` | catálogo, 24 jogos por página | |
+| GET | `/games/{id}` | detalhes, média e reviews | |
+| GET | `/games/{id}/similar` | jogos parecidos | |
+| PUT | `/games/{id}/review` | cria ou atualiza a review | Sim |
+| DELETE | `/games/{id}/review` | apaga a review | Sim |
+| GET | `/users/{username}` | perfil público | |
+| GET | `/recommendations` | recomendações do usuário | Sim |
+
+A senha é guardada com hash Argon2, e a sessão é um JWT em cookie `httpOnly` válido por 7 dias.
+
+## Estrutura
+
+```text
+├── docker-compose.yml       # PostgreSQL
+└── backend/
+    ├── app/
+    │   ├── main.py          # rotas da API
+    │   ├── auth.py          # senha e sessão
+    │   ├── recommender.py   # motor de recomendação
+    │   ├── models.py        # tabelas users, games e reviews
+    │   ├── db.py            # conexão com o banco
+    │   └── config.py        # variáveis de ambiente
+    ├── scripts/
+    │   ├── prepare_data.py  # games.csv -> catalog.json
+    │   ├── seed_db.py       # catalog.json -> banco
+    │   └── try_recommender.py
+    ├── data/                # arquivos de dados, fora do Git
+    └── requirements.txt
+```
+
+## Dados e créditos
+
+Catálogo gerado a partir do [Steam Games Dataset](https://huggingface.co/datasets/FronkonGames/steam-games-dataset), de FronkonGames, sob licença CC BY 4.0. Os dados foram filtrados e reduzidos para este projeto.
+
+Versão refeita de um projeto acadêmico, sem vínculo com a Valve ou a Steam.
