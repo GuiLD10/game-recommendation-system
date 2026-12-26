@@ -2,21 +2,21 @@
 
 Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, avalia jogos de 1 a 5 estrelas e recebe recomendações de jogos parecidos com os que gostou.
 
-> **Em desenvolvimento.** A API já funciona; o site ainda não foi feito.
+> **Em desenvolvimento.** O site e a API já funcionam no ambiente local; ainda não há versão publicada.
 
 ## Funcionalidades
 
-**Disponíveis na API**
+**Disponíveis**
 
 - Cadastro, login e logout
 - Catálogo com busca por nome, filtro por gênero e paginação
-- Avaliação de jogos com nota de 1 a 5 e texto
+- Avaliação de jogos com nota de 1 a 5 e texto, que pode ser editada ou apagada
 - Recomendações personalizadas, com o motivo de cada uma
 - Jogos parecidos e perfil público
+- Site responsivo, com tema claro e escuro conforme o sistema
 
 **Planejadas**
 
-- Site em Next.js
 - Testes automatizados e CI
 - Avaliação da qualidade das recomendações
 - Docker completo e deploy
@@ -28,7 +28,7 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 | API | FastAPI, SQLAlchemy | Pronta |
 | Recomendação | scikit-learn (TF-IDF + KNN) | Pronta |
 | Banco | PostgreSQL 17 | Pronto |
-| Interface | Next.js, TypeScript, Tailwind | Planejada |
+| Interface | Next.js 16, React 19, TypeScript, Tailwind CSS 4 | Pronta |
 | Testes e CI | Pytest, GitHub Actions | Planejados |
 
 ## Como a recomendação funciona
@@ -40,7 +40,7 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 
 ## Como rodar
 
-Requisitos: Python 3.11 ou mais novo, Git e Docker (ou um PostgreSQL próprio).
+Requisitos: Python 3.11 ou mais novo, Node.js 22 ou mais novo, Git e Docker (ou um PostgreSQL próprio).
 
 **1. Instale as dependências**
 
@@ -98,7 +98,19 @@ uvicorn app.main:app --reload
 
 A documentação interativa fica em <http://localhost:8000/docs>. O modelo é montado quando a API sobe, então reinicie-a se mudar o catálogo.
 
-**Só o motor de recomendação, no terminal** (não precisa do banco):
+**6. Inicie o site**
+
+Em outro terminal, a partir da raiz do projeto:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+O site abre em <http://localhost:3000>. Se a API não estiver em `http://localhost:8000`, defina `API_URL` em `frontend/.env.local`. Em produção, ela precisa estar definida no build e na execução.
+
+**Só o motor de recomendação, no terminal** (dentro de `backend/`, não precisa do banco):
 
 ```bash
 python -m scripts.try_recommender "Hollow Knight=5" "Celeste=5"
@@ -122,10 +134,20 @@ python -m scripts.try_recommender "Hollow Knight=5" "Celeste=5"
 
 A senha é guardada com hash Argon2, e a sessão é um JWT em cookie `httpOnly` válido por 7 dias.
 
+## Como o site funciona
+
+- **Leitura:** as páginas são Server Components que buscam os dados na API e chegam ao navegador por streaming. Busca, gênero e página ficam na URL, então dá para compartilhar o link.
+- **Escrita e login:** o navegador chama `/api/...` e o Next.js repassa para o FastAPI. Assim, o cookie `httpOnly` funciona sem CORS.
+- **Cache:** catálogo e jogos parecidos ficam em cache por alguns minutos. Reviews, perfis e recomendações são sempre atuais.
+
 ## Estrutura
 
 ```text
 ├── docker-compose.yml       # PostgreSQL
+├── frontend/
+│   ├── app/                 # páginas do site
+│   ├── components/          # componentes de interface
+│   └── lib/                 # acesso à API, tipos e formatação
 └── backend/
     ├── app/
     │   ├── main.py          # rotas da API
