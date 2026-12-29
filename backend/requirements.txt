@@ -9,5 +9,6 @@ numpy
 scipy
 pandas
 scikit-learn
+joblib
 pytest
 httpx

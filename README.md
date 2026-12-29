@@ -16,10 +16,10 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 - Recomendações personalizadas, com o motivo de cada uma
 - Jogos parecidos e perfil público
 - Site responsivo, com tema claro e escuro conforme o sistema
+- Avaliação da qualidade das recomendações com dados reais da Steam
 
 **Planejadas**
 
-- Avaliação da qualidade das recomendações
 - Docker completo e deploy
 
 ## Tecnologias
@@ -38,6 +38,26 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 2. O perfil do usuário é a soma dos vetores dos jogos avaliados, com peso `nota - 3`. Notas 4 e 5 aproximam jogos parecidos, 1 e 2 afastam e 3 é neutra.
 3. O KNN busca os jogos com maior similaridade de cosseno com esse perfil, sem repetir os já avaliados.
 4. Cada recomendação informa qual jogo avaliado a motivou. Sem nenhuma nota positiva, a lista traz os jogos mais populares.
+
+## Avaliação do modelo
+
+O script `evaluate.py` usa avaliações reais da Steam. Ele sorteia 2.000 usuários com ao menos 10 avaliações (5 positivas), esconde 20% dos jogos que cada um recomendou, gera 10 recomendações com o restante e confere quantos dos escondidos apareceram. "Recomendo" vira nota 5 e "não recomendo" vira nota 1.
+
+| Método | Precision@10 | Recall@10 | HitRate@10 | Cobertura |
+|---|---|---|---|---|
+| **KNN (usado no site)** | 1,10% | 3,33% | 9,80% | 39,03% |
+| Populares | 1,26% | 4,01% | 11,65% | 0,17% |
+| Aleatório | 0,05% | 0,11% | 0,50% | 86,42% |
+| KNN só com tags | 1,10% | 3,34% | 9,80% | 38,95% |
+| KNN só com gêneros | 0,12% | 0,40% | 1,15% | 57,86% |
+| KNN sem notas negativas | 1,11% | 3,51% | 9,95% | 28,92% |
+
+- **Precision:** das 10 recomendações, quantas acertaram. **Recall:** dos jogos escondidos, quantos foram achados. **HitRate:** usuários com ao menos um acerto. **Cobertura:** parte do catálogo que chega a ser recomendada.
+- **O KNN acerta cerca de 20 vezes mais que o acaso, mas fica um pouco atrás dos populares**, já que muita gente joga os mesmos títulos. Em troca, mostra 39% do catálogo, enquanto os populares repetem 17 jogos para todos.
+- **O sinal vem das tags:** sem os gêneros, o resultado quase não muda; só com eles, despenca.
+- **Ignorar as notas negativas** muda pouco os acertos e reduz a variedade.
+
+Os números absolutos são baixos porque só conta como acerto o jogo exato que foi escondido, entre 9.924. Além disso, 2.141 jogos do catálogo não têm avaliações nesse dataset e nunca contam como acerto. Diferenças pequenas entre as linhas podem ser só efeito do sorteio de usuários.
 
 ## Como rodar
 
@@ -117,6 +137,12 @@ O site abre em <http://localhost:3000>. Se a API não estiver em `http://localho
 python -m scripts.try_recommender "Hollow Knight=5" "Celeste=5"
 ```
 
+**Avaliação do modelo** (dentro de `backend/`, não precisa do banco): baixe o `recommendations.csv` do [Game Recommendations on Steam](https://www.kaggle.com/datasets/antonkozyriev/game-recommendations-on-steam) (cerca de 2 GB), salve em `backend/data/` e rode:
+
+```bash
+python -m scripts.evaluate
+```
+
 ## Testes
 
 Dentro de `backend/`, com o ambiente ativado:
@@ -125,7 +151,7 @@ Dentro de `backend/`, com o ambiente ativado:
 python -m pytest
 ```
 
-Eles cobrem o motor de recomendação, a API e a preparação do catálogo. Usam um SQLite próprio, então não precisam do Docker nem do catálogo e não tocam no banco do projeto.
+Eles cobrem o motor de recomendação, a API, a preparação do catálogo e o cálculo das métricas de avaliação. Usam um SQLite próprio, então não precisam do Docker nem dos arquivos de dados e não tocam no banco do projeto.
 
 Para rodar no PostgreSQL, defina `TEST_DATABASE_URL` com um banco cujo nome termine em `_test`. **As tabelas desse banco são apagadas a cada teste.**
 
@@ -175,7 +201,8 @@ A senha é guardada com hash Argon2, e a sessão é um JWT em cookie `httpOnly` 
     ├── scripts/
     │   ├── prepare_data.py  # games.csv -> catalog.json
     │   ├── seed_db.py       # catalog.json -> banco
-    │   └── try_recommender.py
+    │   ├── try_recommender.py
+    │   └── evaluate.py      # métricas do modelo
     ├── tests/               # testes automatizados
     ├── data/                # arquivos de dados, fora do Git
     └── requirements.txt
@@ -184,5 +211,7 @@ A senha é guardada com hash Argon2, e a sessão é um JWT em cookie `httpOnly` 
 ## Dados e créditos
 
 Catálogo gerado a partir do [Steam Games Dataset](https://huggingface.co/datasets/FronkonGames/steam-games-dataset), de FronkonGames, sob licença CC BY 4.0. Os dados foram filtrados e reduzidos para este projeto.
+
+A avaliação do modelo usa o [Game Recommendations on Steam](https://www.kaggle.com/datasets/antonkozyriev/game-recommendations-on-steam), de Anton Kozyriev. O arquivo não é distribuído neste repositório.
 
 Versão refeita de um projeto acadêmico, sem vínculo com a Valve ou a Steam.
