@@ -35,10 +35,19 @@ def test_descarta(changes):
 
 
 def test_remove_repetidos_e_ordena_por_avaliacoes():
-    rows = [row(), row(), row(AppID=2, Positive=MIN_REVIEWS * 2)]
+    rows = [row(), row(), row(AppID=2, Name="Outro", Positive=MIN_REVIEWS * 2)]
     assert list(prepare(pd.DataFrame(rows))["id"]) == [2, 1]
 
 
 def test_falha_com_colunas_desalinhadas():
     with pytest.raises(ValueError, match="desalinhadas"):
         prepare(pd.DataFrame([row(**{"Header image": "Action"})]))
+
+
+def test_mesmo_nome_e_ano_fica_o_mais_avaliado():
+    rows = [
+        row(Name="Portal 2"),
+        row(AppID=2, Name="PORTAL™  2", Positive=MIN_REVIEWS * 2),
+        row(AppID=3, Name="Portal 2", **{"Release date": "Jan 1, 2020"}),  # outro jogo
+    ]
+    assert list(prepare(pd.DataFrame(rows))["id"]) == [2, 3]

@@ -2,6 +2,7 @@
 
 1. Cada jogo vira um vetor TF-IDF: tags raras pesam mais que tags comuns.
 2. O perfil do usuário é a soma dos vetores dos jogos avaliados, com peso ``nota - 3``.
+   As notas ruins têm um limite, para não anularem as boas.
 3. O KNN busca os jogos com maior similaridade de cosseno com esse perfil.
 """
 import numpy as np
@@ -10,6 +11,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.neighbors import NearestNeighbors
 
 NEUTRAL_RATING = 3
+# As notas ruins somam no máximo esta fração do peso das boas. Sem o limite, elas
+# anulam o perfil, e a lista vira jogos sem relação com o que a pessoa gostou.
+MAX_NEGATIVE_SHARE = 0.5
 
 
 def tokens(game: dict) -> list[str]:
@@ -65,6 +69,9 @@ class Recommender:
 
         rows = [self.index[gid] for gid in weights]
         w = np.array(list(weights.values()), dtype=float)
+        positive, negative = w[w > 0].sum(), -w[w < 0].sum()
+        if negative > positive * MAX_NEGATIVE_SHARE:
+            w[w < 0] *= positive * MAX_NEGATIVE_SHARE / negative
         profile = csr_matrix(w @ self.matrix[rows])
 
         return [

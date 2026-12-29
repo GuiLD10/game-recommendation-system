@@ -5,6 +5,7 @@ Uso (dentro de backend/): uvicorn app.main:app --reload
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import String, cast, func, select
@@ -44,6 +45,22 @@ app = FastAPI(title="Recomendação de Jogos", lifespan=lifespan)
 def invalid_data(request: Request, exc: DataError):
     """Valores que o PostgreSQL recusa (id fora do intervalo, caractere nulo no texto)."""
     return JSONResponse({"detail": "Valor inválido"}, status_code=422)
+
+
+@app.exception_handler(UnicodeEncodeError)
+def invalid_text(request: Request, exc: UnicodeEncodeError):
+    """Texto que não existe em UTF-8 (ex.: U+D800) e passou pela validação, como no login."""
+    return JSONResponse({"detail": "Texto com caractere inválido"}, status_code=422)
+
+
+@app.exception_handler(RequestValidationError)
+def invalid_request(request: Request, exc: RequestValidationError):
+    """Igual ao padrão do FastAPI, mas sem devolver o valor enviado.
+
+    Ele pode ser a senha ou um texto que não existe em UTF-8, que quebraria a resposta.
+    """
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
 
 
 def get_recommender(request: Request) -> Recommender:

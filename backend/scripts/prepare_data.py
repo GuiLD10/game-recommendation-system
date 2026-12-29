@@ -33,6 +33,14 @@ OUTPUT_COLUMNS = ["id", "name", "year", "description", "image_url",
                   "positive", "negative", "genres", "tags"]
 
 
+_SYMBOLS = str.maketrans("", "", "™®©")
+
+
+def normalize(name: str) -> str:
+    """Minúsculas e sem ™/®/©, para "Dark Souls III" achar "DARK SOULS™ III"."""
+    return " ".join(name.translate(_SYMBOLS).lower().split())
+
+
 def split(value) -> list[str]:
     if not isinstance(value, str):
         return []
@@ -63,7 +71,12 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
         & df["tags"].map(lambda t: len(t) >= 3 and not BLOCKED_TAGS & set(t))
         & df["genres"].map(lambda g: not NON_GAME_GENRES & set(g))
     )
-    df = df[keep].sort_values("reviews", ascending=False).head(MAX_GAMES)
+    df = df[keep].sort_values("reviews", ascending=False)
+
+    # A Steam repete alguns jogos com outro id: fica o mais avaliado. O ano entra na
+    # comparação porque jogos diferentes podem ter o mesmo nome.
+    repeated = df.assign(key=df["name"].map(normalize)).duplicated(["key", "year"])
+    df = df[~repeated].head(MAX_GAMES)
     return df[OUTPUT_COLUMNS].reset_index(drop=True)
 
 

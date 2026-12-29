@@ -48,3 +48,12 @@ def test_similares_nao_incluem_o_proprio_jogo(games):
 def test_catalogo_vazio():
     with pytest.raises(ValueError):
         Recommender([])
+
+
+def test_notas_ruins_nao_anulam_a_boa(games):
+    # Dois parecidos com nota 1 pesam mais que uma nota 4, mas o gosto continua valendo.
+    extra = {"id": 7, "name": "Caverna D", "genres": ["Indie"], "positive": 50,
+             "tags": ["Metroidvania", "2D", "Difficult"]}
+    recs = Recommender([*games, extra]).recommend({1: 4, 2: 1, 3: 1}, k=4)
+    assert ids(recs)[0] == 7
+    assert recs[0]["score"] > 0.5
