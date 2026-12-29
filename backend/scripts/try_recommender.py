@@ -4,14 +4,9 @@ import sys
 from pathlib import Path
 
 from app.recommender import Recommender
+from scripts.prepare_data import normalize
 
 CATALOG_PATH = Path(__file__).resolve().parent.parent / "data" / "catalog.json"
-_SYMBOLS = str.maketrans("", "", "™®©")
-
-
-def normalize(name: str) -> str:
-    """Minúsculas e sem ™/®/©, para "Dark Souls III" achar "DARK SOULS™ III"."""
-    return " ".join(name.translate(_SYMBOLS).lower().split())
 
 
 def parse_ratings(args: list[str], games: list[dict]) -> dict[int, int]:

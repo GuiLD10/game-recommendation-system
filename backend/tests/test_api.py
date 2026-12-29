@@ -182,3 +182,21 @@ def test_valor_recusado_pelo_postgres_responde_422(client, user):
     assert client.get("/games/99999999999").status_code == 422
     body = {"rating": 5, "text": "a\0b"}
     assert client.put("/games/1/review", json=body).status_code == 422
+
+
+def test_texto_que_nao_existe_em_utf8_responde_422(client, user):
+    headers = {"Content-Type": "application/json"}
+    for method, path, body in [
+        ("PUT", "/games/1/review", rb'{"rating": 5, "text": "\ud800"}'),
+        ("POST", "/auth/register", rb'{"username": "ana", "password": "\ud800-senha-de-teste"}'),
+        ("POST", "/auth/register", rb'{"username": "\ud800", "password": "senha-de-teste"}'),
+        ("POST", "/auth/login", rb'{"username": "gui", "password": "\ud800"}'),
+    ]:
+        assert client.request(method, path, content=body, headers=headers).status_code == 422
+
+
+def test_erro_de_validacao_nao_devolve_a_senha(client):
+    res = client.post("/auth/register", json={"username": "ana", "password": "curta"})
+    assert res.status_code == 422
+    assert res.json()["detail"][0]["loc"] == ["body", "password"]
+    assert "curta" not in res.text

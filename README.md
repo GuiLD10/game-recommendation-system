@@ -35,7 +35,7 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 ## Como a recomendação funciona
 
 1. Cada jogo vira um vetor TF-IDF com suas tags e gêneros: tags raras pesam mais que as comuns.
-2. O perfil do usuário é a soma dos vetores dos jogos avaliados, com peso `nota - 3`. Notas 4 e 5 aproximam jogos parecidos, 1 e 2 afastam e 3 é neutra.
+2. O perfil do usuário é a soma dos vetores dos jogos avaliados, com peso `nota - 3`. Notas 4 e 5 aproximam jogos parecidos, 1 e 2 afastam e 3 é neutra. As notas baixas somam no máximo metade do peso das altas, para não anularem o gosto da pessoa.
 3. O KNN busca os jogos com maior similaridade de cosseno com esse perfil, sem repetir os já avaliados.
 4. Cada recomendação informa qual jogo avaliado a motivou. Sem nenhuma nota positiva, a lista traz os jogos mais populares.
 
@@ -45,19 +45,19 @@ O script `evaluate.py` usa avaliações reais da Steam. Ele sorteia 2.000 usuár
 
 | Método | Precision@10 | Recall@10 | HitRate@10 | Cobertura |
 |---|---|---|---|---|
-| **KNN (usado no site)** | 1,10% | 3,33% | 9,80% | 39,03% |
-| Populares | 1,26% | 4,01% | 11,65% | 0,17% |
-| Aleatório | 0,05% | 0,11% | 0,50% | 86,42% |
-| KNN só com tags | 1,10% | 3,34% | 9,80% | 38,95% |
-| KNN só com gêneros | 0,12% | 0,40% | 1,15% | 57,86% |
-| KNN sem notas negativas | 1,11% | 3,51% | 9,95% | 28,92% |
+| **KNN (usado no site)** | 1,18% | 3,49% | 10,35% | 34,79% |
+| Populares | 1,09% | 3,41% | 9,95% | 0,20% |
+| Aleatório | 0,05% | 0,16% | 0,55% | 86,80% |
+| KNN só com tags | 1,16% | 3,43% | 10,25% | 34,36% |
+| KNN só com gêneros | 0,16% | 0,51% | 1,55% | 53,63% |
+| KNN sem notas negativas | 1,21% | 3,66% | 11,00% | 28,06% |
 
 - **Precision:** das 10 recomendações, quantas acertaram. **Recall:** dos jogos escondidos, quantos foram achados. **HitRate:** usuários com ao menos um acerto. **Cobertura:** parte do catálogo que chega a ser recomendada.
-- **O KNN acerta cerca de 20 vezes mais que o acaso, mas fica um pouco atrás dos populares**, já que muita gente joga os mesmos títulos. Em troca, mostra 39% do catálogo, enquanto os populares repetem 17 jogos para todos.
+- **O KNN acerta cerca de 20 vezes mais que o acaso e empata com os populares**, uma referência difícil de bater, já que muita gente joga os mesmos títulos. A vantagem está na variedade: ele mostra 35% do catálogo, enquanto os populares repetem 20 jogos para quase todos.
 - **O sinal vem das tags:** sem os gêneros, o resultado quase não muda; só com eles, despenca.
 - **Ignorar as notas negativas** muda pouco os acertos e reduz a variedade.
 
-Os números absolutos são baixos porque só conta como acerto o jogo exato que foi escondido, entre 9.924. Além disso, 2.141 jogos do catálogo não têm avaliações nesse dataset e nunca contam como acerto. Diferenças pequenas entre as linhas podem ser só efeito do sorteio de usuários.
+Os números absolutos são baixos porque só conta como acerto o jogo exato que foi escondido, entre 9.855. Além disso, 2.077 jogos do catálogo não têm avaliações nesse dataset e nunca contam como acerto. Diferenças pequenas entre as linhas podem ser só efeito do sorteio de usuários.
 
 ## Como rodar
 
@@ -109,6 +109,8 @@ docker compose -f ../docker-compose.yml up -d db
 python -m scripts.seed_db
 ```
 
+O `seed_db` pode rodar de novo quando o catálogo mudar: ele atualiza os jogos e remove os que saíram, exceto os que já têm reviews.
+
 Sem Docker, crie um banco no seu PostgreSQL, aponte a `DATABASE_URL` para ele e rode só o segundo comando.
 
 **5. Inicie a API**
@@ -151,7 +153,7 @@ Dentro de `backend/`, com o ambiente ativado:
 python -m pytest
 ```
 
-Eles cobrem o motor de recomendação, a API, a preparação do catálogo e o cálculo das métricas de avaliação. Usam um SQLite próprio, então não precisam do Docker nem dos arquivos de dados e não tocam no banco do projeto.
+Eles cobrem o motor de recomendação, a API, a preparação e a carga do catálogo e o cálculo das métricas de avaliação. Usam um SQLite próprio, então não precisam do Docker nem dos arquivos de dados e não tocam no banco do projeto.
 
 Para rodar no PostgreSQL, defina `TEST_DATABASE_URL` com um banco cujo nome termine em `_test`. **As tabelas desse banco são apagadas a cada teste.**
 

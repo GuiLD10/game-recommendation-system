@@ -5,12 +5,12 @@ import { Suspense, ViewTransition } from "react";
 import { GameCover } from "@/components/game-cover";
 import { Stars } from "@/components/stars";
 import { getProfile, getUsername } from "@/lib/data";
-import { decimal, plural } from "@/lib/format";
+import { decimal, decodeParam, plural } from "@/lib/format";
 
 type Props = PageProps<"/users/[username]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: `Perfil de ${decodeURIComponent((await params).username)}` };
+  return { title: `Perfil de ${decodeParam((await params).username)}` };
 }
 
 export default function ProfilePage({ params }: Props) {
@@ -23,7 +23,7 @@ export default function ProfilePage({ params }: Props) {
 
 async function UserProfile({ params }: Pick<Props, "params">) {
   const [profile, me] = await Promise.all([
-    params.then((p) => getProfile(decodeURIComponent(p.username))),
+    params.then((p) => getProfile(decodeParam(p.username))),
     getUsername().catch(() => null),
   ]);
   if (!profile) notFound();

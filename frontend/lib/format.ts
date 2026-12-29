@@ -30,3 +30,12 @@ export function safePath(path: string | null) {
     ? url.pathname + url.search
     : null;
 }
+
+/** Trecho da URL decodificado. Se estiver malformado (ex.: "%"), volta como veio. */
+export function decodeParam(param: string) {
+  try {
+    return decodeURIComponent(param);
+  } catch {
+    return param;
+  }
+}
