@@ -20,7 +20,7 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 
 **Planejadas**
 
-- Docker completo e deploy
+- Deploy
 
 ## Tecnologias
 
@@ -31,6 +31,7 @@ Site no estilo Letterboxd/MyAnimeList para jogos: o usuário cria um perfil, ava
 | Banco | PostgreSQL 17 | Pronto |
 | Interface | Next.js 16, React 19, TypeScript, Tailwind CSS 4 | Pronta |
 | Testes e CI | Pytest, GitHub Actions | Prontos |
+| Infra | Docker Compose | Pronta |
 
 ## Como a recomendação funciona
 
@@ -60,6 +61,8 @@ O script `evaluate.py` usa avaliações reais da Steam. Ele sorteia 2.000 usuár
 Os números absolutos são baixos porque só conta como acerto o jogo exato que foi escondido, entre 9.855. Além disso, 2.077 jogos do catálogo não têm avaliações nesse dataset e nunca contam como acerto. Diferenças pequenas entre as linhas podem ser só efeito do sorteio de usuários.
 
 ## Como rodar
+
+Siga os passos na ordem. Com o Docker, dá para trocar os passos 4 a 6 por [três comandos](#tudo-com-docker).
 
 Requisitos: Python 3.11 ou mais novo, Node.js 22 ou mais novo, Git e Docker (ou um PostgreSQL próprio).
 
@@ -133,7 +136,25 @@ npm run dev
 
 O site abre em <http://localhost:3000>. Se a API não estiver em `http://localhost:8000`, defina `API_URL` em `frontend/.env.local`. Em produção, ela precisa estar definida no build e na execução.
 
-**Só o motor de recomendação, no terminal** (dentro de `backend/`, não precisa do banco):
+### Tudo com Docker
+
+Depois dos passos 1 a 3 (o `.env` e o `catalog.json` precisam existir), rode na raiz do projeto:
+
+```bash
+docker compose up -d --build --wait
+docker compose exec api python -m scripts.seed_db
+docker compose restart api
+```
+
+O site abre em <http://localhost:3000> e a API em <http://localhost:8000/docs>. A carga do catálogo só é necessária na primeira vez ou quando ele mudar.
+
+- Pare a API e o site locais antes: as portas são as mesmas (3000, 8000 e 5432). Elas só aceitam conexões da própria máquina.
+- `docker compose down` desliga tudo e mantém os dados. Com `-v`, **apaga também o banco**.
+- Se algo falhar, veja `docker compose logs api` ou `docker compose logs web`.
+
+### Comandos no terminal
+
+**Só o motor de recomendação** (dentro de `backend/`, não precisa do banco):
 
 ```bash
 python -m scripts.try_recommender "Hollow Knight=5" "Celeste=5"
@@ -157,7 +178,7 @@ Eles cobrem o motor de recomendação, a API, a preparação e a carga do catál
 
 Para rodar no PostgreSQL, defina `TEST_DATABASE_URL` com um banco cujo nome termine em `_test`. **As tabelas desse banco são apagadas a cada teste.**
 
-A cada pull request e a cada push na `main`, o GitHub Actions roda os testes nos dois bancos e o lint e o build do site.
+A cada pull request e a cada push na `main`, o GitHub Actions roda os testes nos dois bancos, o lint e o build do site, e sobe o projeto inteiro com Docker para conferir se o site mostra o catálogo.
 
 ## Rotas da API
 
@@ -186,13 +207,15 @@ A senha é guardada com hash Argon2, e a sessão é um JWT em cookie `httpOnly` 
 ## Estrutura
 
 ```text
-├── .github/workflows/ci.yml # testes, lint e build
-├── docker-compose.yml       # PostgreSQL
+├── .github/workflows/ci.yml # testes, lint, build e Docker
+├── docker-compose.yml       # banco, API e site
 ├── frontend/
+│   ├── Dockerfile
 │   ├── app/                 # páginas do site
 │   ├── components/          # componentes de interface
 │   └── lib/                 # acesso à API, tipos e formatação
 └── backend/
+    ├── Dockerfile
     ├── app/
     │   ├── main.py          # rotas da API
     │   ├── auth.py          # senha e sessão
