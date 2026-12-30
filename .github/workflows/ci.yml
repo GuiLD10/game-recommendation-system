@@ -63,3 +63,27 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepara a chave e um catálogo mínimo
+        run: |
+          mkdir -p backend/data
+          echo "SECRET_KEY=$(openssl rand -hex 32)" > backend/.env
+          echo '[{"id": 1, "name": "Jogo de Teste", "year": 2020, "description": "", "image_url": "",
+                  "positive": 10, "negative": 1, "genres": ["Indie"], "tags": ["2D"]}]' > backend/data/catalog.json
+      - run: docker compose up -d --build --wait
+      - name: Carrega o catálogo
+        run: |
+          docker compose exec -T api python -m scripts.seed_db
+          docker compose restart api
+          docker compose up -d --wait
+      - name: O site mostra o catálogo e repassa /api
+        run: |
+          curl -fsS http://localhost:3000/ | grep -q "Jogo de Teste"
+          curl -fsS http://localhost:3000/api/games | grep -q "Jogo de Teste"
+      - if: failure()
+        run: docker compose logs
